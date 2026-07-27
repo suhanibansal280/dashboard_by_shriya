@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mohalla &amp; ESDC — Student Progress Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1E2A44;
+    --ink-soft:#3E4C6B;
+    --paper:#F6F4EE;
+    --card:#FFFFFF;
+    --gold:#B9862F;
+    --gold-soft:#E9D9B8;
+    --line:#DDD7C8;
+    --good:#3E7A52;
+    --warn:#B9862F;
+    --bad:#B14A3A;
+    --font-display: 'Iowan Old Style', 'Georgia', 'Times New Roman', serif;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  .header{
+    background:var(--ink);
+    color:var(--paper);
+    padding:28px 24px 22px;
+    position:relative;
+    overflow:hidden;
+  }
+  .header::after{
+    content:"";
+    position:absolute;
+    right:-40px; top:-40px;
+    width:180px; height:180px;
+    border:1px solid rgba(246,244,238,0.12);
+    border-radius:50%;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--gold-soft);
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(22px,4vw,32px);
+    margin:0 0 4px;
+    letter-spacing:.01em;
+  }
+  .subtitle{
+    font-size:13px;
+    color:#C7CCDA;
+    margin:0;
+    max-width:640px;
+    line-height:1.5;
+  }
+
+  .controls{
+    display:flex; gap:10px; flex-wrap:wrap;
+    padding:16px 24px;
+    background:var(--card);
+    border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:10;
+  }
+  .yearbtn{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:.04em;
+    padding:8px 14px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    color:var(--ink-soft);
+    border-radius:3px;
+    cursor:pointer;
+    transition:.15s;
+  }
+  .yearbtn.active{
+    background:var(--ink);
+    color:var(--gold-soft);
+    border-color:var(--ink);
+  }
+  .tabbar{
+    display:flex; gap:2px; flex-wrap:wrap;
+    margin-left:auto;
+  }
+  .tab{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    padding:8px 12px;
+    color:var(--ink-soft);
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+  }
+  .tab.active{
+    color:var(--ink);
+    border-bottom:2px solid var(--gold);
+    font-weight:600;
+  }
+
+  main{ padding:22px 24px 60px; max-width:1180px; margin:0 auto; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .kpi-row{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+    margin-bottom:22px;
+  }
+  .kpi{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-left:3px solid var(--gold);
+    padding:14px 16px;
+    border-radius:2px;
+  }
+  .kpi .num{
+    font-family:var(--font-display);
+    font-size:28px;
+    font-weight:600;
+    color:var(--ink);
+    line-height:1.1;
+  }
+  .kpi .lbl{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+
+  .grid2{
+    display:grid;
+    grid-template-columns:1.3fr 1fr;
+    gap:16px;
+    margin-bottom:16px;
+  }
+  @media (max-width:800px){ .grid2{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:18px;
+  }
+  .panel h3{
+    font-family:var(--font-display);
+    font-size:15px;
+    margin:0 0 12px;
+    color:var(--ink);
+    border-bottom:1px solid var(--line);
+    padding-bottom:8px;
+  }
+  .chart-wrap{ position:relative; height:280px; }
+  .chart-wrap.tall{ height:340px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  thead th{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    text-align:left;
+    padding:8px 10px;
+    border-bottom:1px solid var(--ink);
+  }
+  tbody td{
+    padding:8px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  tbody tr:hover{ background:#FBF9F3; }
+  .pill{
+    display:inline-block;
+    padding:2px 8px;
+    border-radius:10px;
+    font-size:11px;
+    font-family:var(--font-mono);
+  }
+  .pill.good{ background:#E4F0E7; color:var(--good); }
+  .pill.warn{ background:#F6EBD6; color:var(--warn); }
+  .pill.bad{ background:#F5E3DF; color:var(--bad); }
+  .pill.active{ background:#E4F0E7; color:var(--good); }
+  .pill.inactive{ background:#EEE; color:#888; }
+
+  .foot-note{
+    font-size:11.5px;
+    color:var(--ink-soft);
+    margin-top:26px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    line-height:1.6;
+  }
+  .num-cell{ font-family:var(--font-mono); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <p class="eyebrow">Srijan Ek Soch · Field Report</p>
+  <h1>Mohalla &amp; ESDC Student Progress Dashboard</h1>
+  <p class="subtitle">Attendance and exam performance across 7 learning centers in 4 districts/clusters — built from the merged student register.</p>
+</div>
+
+<div class="controls">
+  <button class="yearbtn active" data-year="2025-26">2025–26</button>
+  <button class="yearbtn" data-year="2026-27">2026–27</button>
+  <div class="tabbar">
+    <div class="tab active" data-view="overview">Overview</div>
+    <div class="tab" data-view="districts">Districts</div>
+    <div class="tab" data-view="centers">Centers</div>
+    <div class="tab" data-view="grades">Grades</div>
+    <div class="tab" data-view="schools">Centers Registry</div>
+  </div>
+</div>
+
+<main>
+
+  <!-- OVERVIEW -->
+  <section class="view active" id="view-overview">
+    <div class="kpi-row" id="kpiRow"></div>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Attendance distribution across all students</h3>
+        <div class="chart-wrap"><canvas id="attBucketChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <h3>Gender split</h3>
+        <div class="chart-wrap"><canvas id="genderChart"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Exam performance trend (class average, %)</h3>
+      <div class="chart-wrap"><canvas id="examTrendChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- DISTRICTS -->
+  <section class="view" id="view-districts">
+    <div class="panel" style="margin-bottom:16px;">
+      <h3>Average attendance &amp; annual exam score by district/cluster</h3>
+      <div class="chart-wrap tall"><canvas id="districtChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>District/cluster detail</h3>
+      <table id="districtTable">
+        <thead><tr><th>District / Cluster</th><th>Students</th><th>Avg. Attendance</th><th>Avg. Annual Exam</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- CENTERS -->
+  <section class="view" id="view-centers">
+    <div class="panel" style="margin-bottom:16px;">
+      <h3>Attendance by learning center</h3>
+      <div class="chart-wrap tall"><canvas id="centerChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Center detail</h3>
+      <table id="centerTable">
+        <thead><tr><th>Center</th><th>District</th><th>Students</th><th>Avg. Attendance</th><th>Avg. Annual Exam</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- GRADES -->
+  <section class="view" id="view-grades">
+    <div class="panel" style="margin-bottom:16px;">
+      <h3>Students per grade</h3>
+      <div class="chart-wrap tall"><canvas id="gradeChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <h3>Grade detail</h3>
+      <table id="gradeTable">
+        <thead><tr><th>Grade</th><th>Students</th><th>Avg. Attendance</th><th>Avg. Annual Exam</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SCHOOLS REGISTRY (static, 2026-27) -->
+  <section class="view" id="view-schools">
+    <div class="panel">
+      <h3>Centers registry — 2026–27</h3>
+      <table>
+        <thead><tr><th>Center</th><th>District</th><th>Village</th><th>Coordinator</th><th>Associate / In-charge</th><th>Avg. Attend.</th><th>Status</th></tr></thead>
+        <tbody id="schoolsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="foot-note">Source: Students_Report_Merged_Mohalla_ESDC.xlsx (sheets "2025-26", "2026-27", "Schools 2026-27"). Blank exam columns for 2026-27 indicate exams not yet recorded for that cycle. Attendance and exam % are simple averages across all logged rows (repeat grade entries included as recorded in the register).</p>
+
+</main>
+
+<script>
+const DATA = {"overall": {"2025-26": {"students": 591, "avg_attendance": 58.6, "avg_annual": 60.6, "centers": 7, "districts": 4}, "2026-27": {"students": 486, "avg_attendance": 33.9, "avg_annual": null, "centers": 7, "districts": 4}}, "district": [{"Year": "2025-26", "District/ Cluster": "Barabanki", "students": 214, "avg_attendance": 53.4, "avg_annual": 65.6}, {"Year": "2025-26", "District/ Cluster": "Barpeta", "students": 155, "avg_attendance": 52.6, "avg_annual": 45.1}, {"Year": "2025-26", "District/ Cluster": "Hamirpur", "students": 84, "avg_attendance": 65.6, "avg_annual": 66.8}, {"Year": "2025-26", "District/ Cluster": "Hamirpur & Mahoba", "students": 138, "avg_attendance": 69.0, "avg_annual": 71.1}, {"Year": "2026-27", "District/ Cluster": "Barabanki", "students": 152, "avg_attendance": 29.7, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Barpeta", "students": 135, "avg_attendance": 16.0, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Hamirpur", "students": 79, "avg_attendance": 43.1, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Hamirpur & Mahoba", "students": 120, "avg_attendance": 53.2, "avg_annual": null}], "center": [{"Year": "2025-26", "District/ Cluster": "Barabanki", "Center": "Nanmau Center 1", "students": 88, "avg_attendance": 41.8, "avg_annual": 59.8}, {"Year": "2025-26", "District/ Cluster": "Barabanki", "Center": "Nanmau Center 2", "students": 54, "avg_attendance": 84.7, "avg_annual": 75.3}, {"Year": "2025-26", "District/ Cluster": "Barabanki", "Center": "Patmau Center", "students": 72, "avg_attendance": 44.2, "avg_annual": 62.0}, {"Year": "2025-26", "District/ Cluster": "Barpeta", "Center": "Amrikhowa Center 1", "students": 104, "avg_attendance": 45.5, "avg_annual": 40.3}, {"Year": "2025-26", "District/ Cluster": "Barpeta", "Center": "Amrikhowa Center 2", "students": 51, "avg_attendance": 67.1, "avg_annual": 54.5}, {"Year": "2025-26", "District/ Cluster": "Hamirpur", "Center": "Amoond Center 1", "students": 84, "avg_attendance": 65.6, "avg_annual": 66.8}, {"Year": "2025-26", "District/ Cluster": "Hamirpur & Mahoba", "Center": "Rauro Center", "students": 138, "avg_attendance": 69.0, "avg_annual": 71.1}, {"Year": "2026-27", "District/ Cluster": "Barabanki", "Center": "Nanmau Center 1", "students": 85, "avg_attendance": 53.1, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Barabanki", "Center": "Nanmau Center 2", "students": 39, "avg_attendance": 0.0, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Barabanki", "Center": "Patmau Center", "students": 28, "avg_attendance": 0.0, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Barpeta", "Center": "Amrikhowa Center 1", "students": 95, "avg_attendance": 0.0, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Barpeta", "Center": "Amrikhowa Center 2", "students": 40, "avg_attendance": 53.9, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Hamirpur", "Center": "Amoond Center 1", "students": 79, "avg_attendance": 43.1, "avg_annual": null}, {"Year": "2026-27", "District/ Cluster": "Hamirpur & Mahoba", "Center": "Rauro Center", "students": 120, "avg_attendance": 53.2, "avg_annual": null}], "grade": [{"Year": "2025-26", "Grade": "1", "students": 48, "avg_attendance": 71.6, "avg_annual": 69.3}, {"Year": "2025-26", "Grade": "10", "students": 8, "avg_attendance": 28.4, "avg_annual": 71.2}, {"Year": "2025-26", "Grade": "2", "students": 67, "avg_attendance": 65.9, "avg_annual": 68.6}, {"Year": "2025-26", "Grade": "3", "students": 69, "avg_attendance": 60.4, "avg_annual": 69.4}, {"Year": "2025-26", "Grade": "4", "students": 110, "avg_attendance": 59.7, "avg_annual": 65.5}, {"Year": "2025-26", "Grade": "5", "students": 78, "avg_attendance": 56.3, "avg_annual": 58.8}, {"Year": "2025-26", "Grade": "6", "students": 52, "avg_attendance": 49.4, "avg_annual": 50.5}, {"Year": "2025-26", "Grade": "7", "students": 63, "avg_attendance": 54.9, "avg_annual": 48.0}, {"Year": "2025-26", "Grade": "8", "students": 49, "avg_attendance": 58.4, "avg_annual": 49.5}, {"Year": "2025-26", "Grade": "9", "students": 40, "avg_attendance": 48.6, "avg_annual": 71.2}, {"Year": "2025-26", "Grade": "KG", "students": 7, "avg_attendance": 84.3, "avg_annual": 63.7}, {"Year": "2026-27", "Grade": "1", "students": 8, "avg_attendance": 74.9, "avg_annual": null}, {"Year": "2026-27", "Grade": "10", "students": 21, "avg_attendance": 16.1, "avg_annual": null}, {"Year": "2026-27", "Grade": "2", "students": 44, "avg_attendance": 51.7, "avg_annual": null}, {"Year": "2026-27", "Grade": "3", "students": 60, "avg_attendance": 48.7, "avg_annual": null}, {"Year": "2026-27", "Grade": "4", "students": 54, "avg_attendance": 36.6, "avg_annual": null}, {"Year": "2026-27", "Grade": "5", "students": 76, "avg_attendance": 33.1, "avg_annual": null}, {"Year": "2026-27", "Grade": "6", "students": 65, "avg_attendance": 27.0, "avg_annual": null}, {"Year": "2026-27", "Grade": "7", "students": 48, "avg_attendance": 30.5, "avg_annual": null}, {"Year": "2026-27", "Grade": "8", "students": 63, "avg_attendance": 20.0, "avg_annual": null}, {"Year": "2026-27", "Grade": "9", "students": 39, "avg_attendance": 20.5, "avg_annual": null}, {"Year": "2026-27", "Grade": "KG", "students": 8, "avg_attendance": 70.4, "avg_annual": null}], "gender": [{"Year": "2025-26", "Gender": "Female", "students": 308}, {"Year": "2025-26", "Gender": "Male", "students": 283}, {"Year": "2026-27", "Gender": "Female", "students": 261}, {"Year": "2026-27", "Gender": "Male", "students": 225}], "att_bucket": [{"Year": "2025-26", "att_bucket": "0-24%", "count": 147}, {"Year": "2025-26", "att_bucket": "25-49%", "count": 66}, {"Year": "2025-26", "att_bucket": "50-74%", "count": 106}, {"Year": "2025-26", "att_bucket": "75-100%", "count": 272}, {"Year": "2026-27", "att_bucket": "0-24%", "count": 227}, {"Year": "2026-27", "att_bucket": "25-49%", "count": 64}, {"Year": "2026-27", "att_bucket": "50-74%", "count": 113}, {"Year": "2026-27", "att_bucket": "75-100%", "count": 82}], "review": [{"Year": "2025-26", "Repeated Entry": "Yes - review", "count": 117}], "schools": [{"S.No": 1, "District/ Cluster": "Barabanki", "Village": "Nanmau", "Center": "Nanmau Center 1", "Type": "Mohalla Smart Centre", "School Name": "Mohalla Class Nanmau 1", "Medium of Instruction": "Mixed", "Project Coordinator": "Manish Kumar - PC", "Project Associate": "Mohalla Education Center Nanmau 1st Incharge", "Avg. Attend. (%)": 66, "Head Master": "", "Email": "", "Address": "", "Status": "Active"}, {"S.No": 2, "District/ Cluster": "Barabanki", "Village": "Nanmau", "Center": "Nanmau Center 2", "Type": "Mohalla Smart Centre", "School Name": "Mohalla Class Nanmau 2", "Medium of Instruction": "Mixed", "Project Coordinator": "Raj Gupta", "Project Associate": "Shaliya DEVI", "Avg. Attend. (%)": 0, "Head Master": "", "Email": "", "Address": "", "Status": "InActive"}, {"S.No": 3, "District/ Cluster": "Barabanki", "Village": "Patmau", "Center": "Patmau Center", "Type": "Mohalla Smart Centre", "School Name": "Mohalla Class Patmau", "Medium of Instruction": "Mixed", "Project Coordinator": "Raj Gupta", "Project Associate": "Raj GUPTA", "Avg. Attend. (%)": 0, "Head Master": "", "Email": "", "Address": "", "Status": "InActive"}, {"S.No": 4, "District/ Cluster": "Barpeta", "Village": "Amrikhowa", "Center": "Amrikhowa Center 1", "Type": "Mohalla Smart Centre", "School Name": "ESDC Amrikhowa Center 1", "Medium of Instruction": "Mixed", "Project Coordinator": "Papari Choudhury-PC", "Project Associate": "ESDC Amrikhowa Center 1 InCharge", "Avg. Attend. (%)": 0, "Head Master": "Papari Choudhury", "Email": "Papari.CHOUDHURY@srijaneksoch.org", "Address": "", "Status": "Active"}, {"S.No": 5, "District/ Cluster": "Barpeta", "Village": "Amrikhowa", "Center": "Amrikhowa Center 2", "Type": "Mohalla Smart Centre", "School Name": "ESDC Amrikhowa Center 2", "Medium of Instruction": "Mixed", "Project Coordinator": "Papari Choudhury-PC", "Project Associate": "ESDC Amrikhowa Center 2 InCharge", "Avg. Attend. (%)": 55, "Head Master": "Papari Choudhury", "Email": "Papari.CHOUDHURY@srijaneksoch.org", "Address": "village & Post- Amrikhowa, Block- Lachima, Pincode- 781307", "Status": "Active"}, {"S.No": 6, "District/ Cluster": "Hamirpur", "Village": "Amoond", "Center": "Amoond Center 1", "Type": "Mohalla Smart Centre", "School Name": "Mohalla class Amoond", "Medium of Instruction": "Mixed", "Project Coordinator": "Manish Kumar - PC", "Project Associate": "Mohalla Education Center Amoond Incharge", "Avg. Attend. (%)": 72, "Head Master": "", "Email": "Ashutosh.KUMAR@srijaneksoch.org", "Address": "Village- Amoond, (Block- Sarila)", "Status": "Active"}, {"S.No": 7, "District/ Cluster": "Hamirpur & Mahoba", "Village": "Rauro", "Center": "Rauro Center", "Type": "Mohalla Smart Centre", "School Name": "Mohalla class Rauro", "Medium of Instruction": "Mixed", "Project Coordinator": "Manish Kumar - PC", "Project Associate": "Mohalla Education Center Rauro Incharge", "Avg. Attend. (%)": 60, "Head Master": "Manish Kumar", "Email": "", "Address": "Vill. Rauro, Post- Kaithi, Hamirpur", "Status": "Active"}]};
+
+let currentYear = "2025-26";
+let charts = {};
+
+function fmtPct(v){ return (v===null || v===undefined || isNaN(v)) ? "—" : v.toFixed(1)+"%"; }
+function tier(v){
+  if(v===null||v===undefined||isNaN(v)) return "warn";
+  if(v>=65) return "good";
+  if(v>=40) return "warn";
+  return "bad";
+}
+
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+const PALETTE = {
+  gold:'#B9862F', ink:'#1E2A44', good:'#3E7A52', bad:'#B14A3A',
+  slate:'#3E4C6B', line:'#DDD7C8'
+};
+
+function renderKPIs(){
+  const o = DATA.overall[currentYear];
+  const rows = [
+    {num:o.students, lbl:'Total Students'},
+    {num:o.centers, lbl:'Active Centers'},
+    {num:o.districts, lbl:'Districts / Clusters'},
+    {num:fmtPct(o.avg_attendance), lbl:'Avg. Attendance'},
+    {num:o.avg_annual!==null ? fmtPct(o.avg_annual) : '—', lbl:'Avg. Annual Exam'},
+  ];
+  document.getElementById('kpiRow').innerHTML = rows.map(r=>
+    `<div class="kpi"><div class="num">${r.num}</div><div class="lbl">${r.lbl}</div></div>`
+  ).join('');
+}
+
+function renderAttBucket(){
+  const rows = DATA.att_bucket.filter(r=>r.Year===currentYear);
+  const order = ['0-24%','25-49%','50-74%','75-100%'];
+  const vals = order.map(b => (rows.find(r=>r.att_bucket===b)||{count:0}).count);
+  destroyChart('att');
+  charts.att = new Chart(document.getElementById('attBucketChart'), {
+    type:'bar',
+    data:{ labels:order, datasets:[{ data:vals, backgroundColor:[PALETTE.bad,'#D79B58',PALETTE.gold,PALETTE.good], borderRadius:3 }]},
+    options:{ plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true, grid:{color:PALETTE.line}}, x:{grid:{display:false}} } }
+  });
+}
+
+function renderGender(){
+  const rows = DATA.gender.filter(r=>r.Year===currentYear);
+  destroyChart('gender');
+  charts.gender = new Chart(document.getElementById('genderChart'), {
+    type:'doughnut',
+    data:{ labels:rows.map(r=>r.Gender), datasets:[{ data:rows.map(r=>r.students), backgroundColor:[PALETTE.gold,PALETTE.ink] }]},
+    options:{ plugins:{legend:{position:'bottom', labels:{font:{family:'monospace', size:11}}}} }
+  });
+}
+
+function renderExamTrend(){
+  const grp = DATA.grade.filter(r=>r.Year===currentYear).sort((a,b)=>{
+    const ai = a.Grade==='KG'?-1:parseInt(a.Grade);
+    const bi = b.Grade==='KG'?-1:parseInt(b.Grade);
+    return ai-bi;
+  });
+  destroyChart('trend');
+  charts.trend = new Chart(document.getElementById('examTrendChart'), {
+    type:'line',
+    data:{ labels:grp.map(g=>g.Grade), datasets:[
+      { label:'Avg. Attendance', data:grp.map(g=>g.avg_attendance), borderColor:PALETTE.gold, backgroundColor:PALETTE.gold, tension:.3 },
+      { label:'Avg. Annual Exam', data:grp.map(g=>g.avg_annual), borderColor:PALETTE.ink, backgroundColor:PALETTE.ink, tension:.3 }
+    ]},
+    options:{ scales:{ y:{beginAtZero:true, max:100, grid:{color:PALETTE.line}}, x:{grid:{display:false}, title:{display:true,text:'Grade'}} },
+      plugins:{legend:{position:'bottom', labels:{font:{family:'monospace', size:11}}}} }
+  });
+}
+
+function renderDistrictChart(){
+  const rows = DATA.district.filter(r=>r.Year===currentYear);
+  destroyChart('district');
+  charts.district = new Chart(document.getElementById('districtChart'), {
+    type:'bar',
+    data:{ labels:rows.map(r=>r['District/ Cluster']), datasets:[
+      { label:'Avg. Attendance %', data:rows.map(r=>r.avg_attendance), backgroundColor:PALETTE.gold, borderRadius:3 },
+      { label:'Avg. Annual Exam %', data:rows.map(r=>r.avg_annual), backgroundColor:PALETTE.ink, borderRadius:3 }
+    ]},
+    options:{ scales:{ y:{beginAtZero:true, max:100, grid:{color:PALETTE.line}}, x:{grid:{display:false}} },
+      plugins:{legend:{position:'bottom', labels:{font:{family:'monospace', size:11}}}} }
+  });
+}
+
+function renderDistrictTable(){
+  const rows = DATA.district.filter(r=>r.Year===currentYear);
+  document.querySelector('#districtTable tbody').innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r['District/ Cluster']}</td>
+      <td class="num-cell">${r.students}</td>
+      <td class="num-cell"><span class="pill ${tier(r.avg_attendance)}">${fmtPct(r.avg_attendance)}</span></td>
+      <td class="num-cell">${r.avg_annual!==null?('<span class="pill '+tier(r.avg_annual)+'">'+fmtPct(r.avg_annual)+'</span>'):'—'}</td>
+    </tr>`).join('');
+}
+
+function renderCenterChart(){
+  const rows = DATA.center.filter(r=>r.Year===currentYear).sort((a,b)=>b.avg_attendance-a.avg_attendance);
+  destroyChart('center');
+  charts.center = new Chart(document.getElementById('centerChart'), {
+    type:'bar',
+    data:{ labels:rows.map(r=>r.Center), datasets:[{ label:'Avg. Attendance %', data:rows.map(r=>r.avg_attendance), backgroundColor:PALETTE.gold, borderRadius:3 }]},
+    options:{ indexAxis:'y', scales:{ x:{beginAtZero:true, max:100, grid:{color:PALETTE.line}}, y:{grid:{display:false}} },
+      plugins:{legend:{display:false}} }
+  });
+}
+
+function renderCenterTable(){
+  const rows = DATA.center.filter(r=>r.Year===currentYear);
+  document.querySelector('#centerTable tbody').innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.Center}</td>
+      <td>${r['District/ Cluster']}</td>
+      <td class="num-cell">${r.students}</td>
+      <td class="num-cell"><span class="pill ${tier(r.avg_attendance)}">${fmtPct(r.avg_attendance)}</span></td>
+      <td class="num-cell">${r.avg_annual!==null?('<span class="pill '+tier(r.avg_annual)+'">'+fmtPct(r.avg_annual)+'</span>'):'—'}</td>
+    </tr>`).join('');
+}
+
+function renderGradeChart(){
+  const rows = DATA.grade.filter(r=>r.Year===currentYear).sort((a,b)=>{
+    const ai = a.Grade==='KG'?-1:parseInt(a.Grade);
+    const bi = b.Grade==='KG'?-1:parseInt(b.Grade);
+    return ai-bi;
+  });
+  destroyChart('gradeBar');
+  charts.gradeBar = new Chart(document.getElementById('gradeChart'), {
+    type:'bar',
+    data:{ labels:rows.map(r=>r.Grade), datasets:[{ label:'Students', data:rows.map(r=>r.students), backgroundColor:PALETTE.ink, borderRadius:3 }]},
+    options:{ scales:{ y:{beginAtZero:true, grid:{color:PALETTE.line}}, x:{grid:{display:false}, title:{display:true,text:'Grade'}} },
+      plugins:{legend:{display:false}} }
+  });
+}
+
+function renderGradeTable(){
+  const rows = DATA.grade.filter(r=>r.Year===currentYear).sort((a,b)=>{
+    const ai = a.Grade==='KG'?-1:parseInt(a.Grade);
+    const bi = b.Grade==='KG'?-1:parseInt(b.Grade);
+    return ai-bi;
+  });
+  document.querySelector('#gradeTable tbody').innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.Grade}</td>
+      <td class="num-cell">${r.students}</td>
+      <td class="num-cell"><span class="pill ${tier(r.avg_attendance)}">${fmtPct(r.avg_attendance)}</span></td>
+      <td class="num-cell">${r.avg_annual!==null?('<span class="pill '+tier(r.avg_annual)+'">'+fmtPct(r.avg_annual)+'</span>'):'—'}</td>
+    </tr>`).join('');
+}
+
+function renderSchools(){
+  document.getElementById('schoolsBody').innerHTML = DATA.schools.map(s=>`
+    <tr>
+      <td>${s.Center}</td>
+      <td>${s['District/ Cluster']}</td>
+      <td>${s.Village}</td>
+      <td>${s['Project Coordinator']}</td>
+      <td>${s['Project Associate']}</td>
+      <td class="num-cell"><span class="pill ${tier(s['Avg. Attend. (%)'])}">${fmtPct(s['Avg. Attend. (%)'])}</span></td>
+      <td><span class="pill ${s.Status==='Active'?'active':'inactive'}">${s.Status}</span></td>
+    </tr>`).join('');
+}
+
+function renderAll(){
+  renderKPIs();
+  renderAttBucket();
+  renderGender();
+  renderExamTrend();
+  renderDistrictChart();
+  renderDistrictTable();
+  renderCenterChart();
+  renderCenterTable();
+  renderGradeChart();
+  renderGradeTable();
+  renderSchools();
+}
+
+document.querySelectorAll('.yearbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.yearbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentYear = btn.dataset.year;
+    renderAll();
+  });
+});
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('view-'+tab.dataset.view).classList.add('active');
+  });
+});
+
+renderAll();
+</script>
+
+</body>
+</html>
